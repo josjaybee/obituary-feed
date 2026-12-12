@@ -262,6 +262,15 @@
       color: var(--primary);
     }
 
+    .person-name a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .person-name a:hover {
+      text-decoration: underline;
+    }
+
     .badges-wrap {
       display: flex;
       flex-wrap: wrap;
@@ -304,6 +313,7 @@
       gap: 8px;
       padding-top: 4px;
       border-top: 1px solid #eef2f6;
+      align-items: center;
     }
 
     .source-link {
@@ -324,6 +334,37 @@
     .source-link:hover {
       background: #ebf3fc;
       border-color: var(--accent);
+    }
+
+    button.text-toggle-btn {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--primary);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.text-toggle-btn:hover {
+      background: #e8eff7;
+    }
+
+    .obit-text-box {
+      display: none;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--text);
+      white-space: pre-line;
+      line-height: 1.55;
+    }
+
+    .obit-text-box.open {
+      display: block;
     }
 
     .load-more-wrap {
@@ -474,6 +515,29 @@
     const refreshBtn = document.getElementById("refreshBtn");
     const installBtn = document.getElementById("installBtn");
 
+    function getRecordSources(rec) {
+      if (Array.isArray(rec.sources) && rec.sources.length > 0) {
+        return rec.sources.filter((s) => s && (s.source_name || s.obituary_url));
+      }
+      const fallbackUrl = rec.primary_url || rec.url || "";
+      const fallbackName = rec.publication || rec.source_name || (fallbackUrl ? "View Obituary" : "");
+      if (fallbackName || fallbackUrl) {
+        return [{ source_name: fallbackName, obituary_url: fallbackUrl }];
+      }
+      return [];
+    }
+
+    function getPrimaryLink(rec) {
+      const sources = getRecordSources(rec);
+      const fromSources = sources.find((s) => s && s.obituary_url);
+      if (fromSources) return fromSources.obituary_url;
+      return rec.primary_url || rec.url || "";
+    }
+
+    function getDeathDateRaw(rec) {
+      return rec.date_of_death || rec.death_date || "";
+    }
+
     function openCacheDB() {
       return new Promise((resolve, reject) => {
         if (!("indexedDB" in window)) return reject(new Error("No IndexedDB"));
@@ -606,13 +670,11 @@
         if (rec.city_or_region && rec.city_or_region.trim()) {
           cities.add(rec.city_or_region.trim());
         }
-        if (Array.isArray(rec.sources)) {
-          rec.sources.forEach((s) => {
-            if (s && s.source_name && s.source_name.trim()) {
-              sources.add(s.source_name.trim());
-            }
-          });
-        }
+        getRecordSources(rec).forEach((s) => {
+          if (s && s.source_name && s.source_name.trim()) {
+            sources.add(s.source_name.trim());
+          }
+        });
       });
 
       cityFilter.innerHTML = '<option value="">All Communities</option>';
@@ -658,9 +720,9 @@
           return false;
         }
         if (selectedSource) {
-          const hasSource =
-            Array.isArray(rec.sources) &&
-            rec.sources.some((s) => (s.source_name || "").trim() === selectedSource);
+          const hasSource = getRecordSources(rec).some(
+            (s) => (s.source_name || "").trim() === selectedSource
+          );
           if (!hasSource) return false;
         }
         if (query) {
@@ -669,7 +731,8 @@
             rec.city_or_region || "",
             rec.province || "",
             PROVINCE_NAMES[(rec.province || "").toUpperCase()] || "",
-            Array.isArray(rec.sources) ? rec.sources.map((s) => s.source_name || "").join(" ") : ""
+            getRecordSources(rec).map((s) => s.source_name || "").join(" "),
+            rec.obituary_text || ""
           ].join(" ").toLowerCase();
 
           const escRx = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -703,8 +766,8 @@
           return (a.name || "").localeCompare(b.name || "");
         }
         if (sortBy === "dod") {
-          const da = a.date_of_death || "";
-          const db = b.date_of_death || "";
+          const da = getDeathDateRaw(a);
+          const db = getDeathDateRaw(b);
           if (db !== da) return db.localeCompare(da);
         }
         const sa = a.last_seen || a.first_seen || "";
@@ -728,34 +791,43 @@
 
       const slice = filteredRecords.slice(0, visibleCount);
       const html = slice
-        .map((rec) => {
+        .map((rec, idx) => {
           const name = escapeHtml(rec.name || "Unknown");
+          const primaryUrl = getPrimaryLink(rec);
+          const nameHtml = primaryUrl
+            ? `<a href="${escapeHtml(primaryUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`
+            : name;
+
           const prov = rec.province ? escapeHtml(rec.province.trim().toUpperCase()) : "";
           const city = rec.city_or_region ? escapeHtml(rec.city_or_region) : "";
-          const dod = formatDate(rec.date_of_death);
+          const dod = formatDate(getDeathDateRaw(rec));
           const firstSeen = formatDate(rec.first_seen);
+          const obitText = rec.obituary_text ? String(rec.obituary_text).trim() : "";
 
           const sourceLinks = [];
-          if (Array.isArray(rec.sources) && rec.sources.length > 0) {
-            rec.sources.forEach((src) => {
-              if (src && src.obituary_url) {
-                const label = escapeHtml(src.source_name || "View Obituary");
-                const url = escapeHtml(src.obituary_url);
-                sourceLinks.push(
-                  `<a class="source-link" href="${url}" target="_blank" rel="noopener noreferrer">${label} &#8599;</a>`
-                );
-              }
-            });
-          } else if (rec.primary_url) {
-            sourceLinks.push(
-              `<a class="source-link" href="${escapeHtml(rec.primary_url)}" target="_blank" rel="noopener noreferrer">Read Notice &#8599;</a>`
-            );
-          }
+          getRecordSources(rec).forEach((src) => {
+            if (src && src.obituary_url) {
+              const label = escapeHtml(src.source_name || "View Obituary");
+              const url = escapeHtml(src.obituary_url);
+              sourceLinks.push(
+                `<a class="source-link" href="${url}" target="_blank" rel="noopener noreferrer">${label} &#8599;</a>`
+              );
+            }
+          });
+
+          const textBtnHtml = obitText
+            ? `<button class="text-toggle-btn" type="button" data-obit-idx="${idx}" aria-expanded="false">Read Obituary</button>`
+            : "";
+
+          const hasFooter = sourceLinks.length > 0 || Boolean(obitText);
+          const textBoxHtml = obitText
+            ? `<div id="obitText_${idx}" class="obit-text-box">${escapeHtml(obitText)}</div>`
+            : "";
 
           return `
             <article class="card">
               <div class="card-top">
-                <h2 class="person-name">${name}</h2>
+                <h2 class="person-name">${nameHtml}</h2>
                 <div class="badges-wrap">
                   ${city ? `<span class="badge">${city}</span>` : ""}
                   ${prov ? `<span class="badge-prov">${prov}</span>` : ""}
@@ -765,9 +837,8 @@
                 ${dod ? `<span><strong>Passed:</strong> ${escapeHtml(dod)}</span>` : ""}
                 ${firstSeen ? `<span><strong>Listed:</strong> ${escapeHtml(firstSeen)}</span>` : ""}
               </div>
-              <div class="sources-list">
-                ${sourceLinks.join("")}
-              </div>
+              ${hasFooter ? `<div class="sources-list">${sourceLinks.join("")}${textBtnHtml}</div>` : ""}
+              ${textBoxHtml}
             </article>
           `;
         })
@@ -837,6 +908,17 @@
       }
     }
 
+    cardsContainer.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-obit-idx]");
+      if (!btn) return;
+      const idx = btn.getAttribute("data-obit-idx");
+      const box = document.getElementById(`obitText_${idx}`);
+      if (!box) return;
+      const isOpen = box.classList.toggle("open");
+      btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      btn.textContent = isOpen ? "Hide Obituary" : "Read Obituary";
+    });
+
     searchHelpBtn.addEventListener("click", () => {
       const isOpen = searchHelpPanel.classList.toggle("open");
       searchHelpBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
@@ -886,9 +968,3 @@
   </script>
 </body>
 </html>
-```[cite: 4]
-
-Save this over `D:\ObituaryApp\Web\index.html` and copy it into `D:\Obituary App Protected files`, then push it to GitHub with:
-
-```bat
-cd /d D:\ObituaryApp\MB && D:\Python312\python.exe -c "import upload_github; upload_github.push_blobs([('index.html', open(r'D:\ObituaryApp\Web\index.html','rb').read())], 'Use generic operator examples in Search Help')"
