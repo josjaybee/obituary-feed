@@ -332,7 +332,7 @@
         <input
           id="searchInput"
           type="search"
-          placeholder="Search by name, community, or funeral home..."
+          placeholder='Search: +Gerald +Blair, "Burton" (exact word), -Winnipeg'
           autocomplete="off"
         />
         <button id="clearSearch" type="button" aria-label="Clear search">&times;</button>
@@ -615,21 +615,35 @@
           if (!hasSource) return false;
         }
         if (query) {
-          const name = (rec.name || "").toLowerCase();
-          const city = (rec.city_or_region || "").toLowerCase();
-          const provCode = (rec.province || "").toLowerCase();
-          const provName = (PROVINCE_NAMES[(rec.province || "").toUpperCase()] || "").toLowerCase();
-          const sourceText = Array.isArray(rec.sources)
-            ? rec.sources.map((s) => s.source_name || "").join(" ").toLowerCase()
-            : "";
-          if (
-            !name.includes(query) &&
-            !city.includes(query) &&
-            !provCode.includes(query) &&
-            !provName.includes(query) &&
-            !sourceText.includes(query)
-          ) {
-            return false;
+          const haystack = [
+            rec.name || "",
+            rec.city_or_region || "",
+            rec.province || "",
+            PROVINCE_NAMES[(rec.province || "").toUpperCase()] || "",
+            Array.isArray(rec.sources) ? rec.sources.map((s) => s.source_name || "").join(" ") : ""
+          ].join(" ").toLowerCase();
+
+          const escRx = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const tokens = query.match(/[+-]?"[^"]+"|[+-]?\S+/g) || [];
+          for (const rawTok of tokens) {
+            let neg = false;
+            let exactWord = false;
+            let tok = rawTok;
+            if (tok.startsWith("-")) { neg = true; tok = tok.slice(1); }
+            else if (tok.startsWith("+")) { tok = tok.slice(1); }
+            if (tok.startsWith('"') && tok.endsWith('"') && tok.length >= 2) {
+              exactWord = true;
+              tok = tok.slice(1, -1).trim();
+            }
+            if (!tok) continue;
+            let matched = false;
+            if (exactWord) {
+              const rx = new RegExp("(?:^|[^a-z0-9])" + escRx(tok) + "(?:$|[^a-z0-9])");
+              matched = rx.test(haystack);
+            } else {
+              matched = haystack.includes(tok);
+            }
+            if (neg ? matched : !matched) return false;
           }
         }
         return true;
