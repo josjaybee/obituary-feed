@@ -379,9 +379,9 @@
       <div id="searchHelpPanel" class="help-panel" role="region" aria-label="Search Help">
         <p>Combine words and operators just like a search engine:</p>
         <ul>
-          <li><code>+Gerald +Blair</code> &mdash; Requires both words anywhere in the record, even when a middle name is in between (finds <em>Gerald Murray Blair</em>).</li>
-          <li><code>"Burton"</code> &mdash; Matches the exact standalone word rather than longer words containing it (matches <em>Burton</em>, skips <em>Halliburton</em>).</li>
-          <li><code>-Winnipeg</code> &mdash; Excludes any record containing that word (for example, <code>+Blair -Winnipeg</code>).</li>
+          <li><code>+any word +any word</code> &mdash; Requires all of those words anywhere in the record, even with other words or middle names in between.</li>
+          <li><code>"any word"</code> &mdash; Matches the exact standalone word or phrase rather than longer words containing it.</li>
+          <li><code>-any word</code> &mdash; Excludes any record containing that word.</li>
         </ul>
       </div>
     </div>
@@ -886,3 +886,9 @@
   </script>
 </body>
 </html>
+```[cite: 4]
+
+Save this over `D:\ObituaryApp\Web\index.html` and copy it into `D:\Obituary App Protected files`, then push it to GitHub with:
+
+```bat
+cd /d D:\ObituaryApp\MB && D:\Python312\python.exe -c "import upload_github; upload_github.push_blobs([('index.html', open(r'D:\ObituaryApp\Web\index.html','rb').read())], 'Use generic operator examples in Search Help')"
