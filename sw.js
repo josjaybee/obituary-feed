@@ -1,4 +1,4 @@
-const CACHE_NAME = "obits-canada-shell-v2";
+const CACHE_NAME = "obits-canada-shell-v3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
   // Network-first for the live JSON feed so fresh uploads always show up when online
-  if (url.pathname.endsWith(".json") || event.request.mode==="navigate" || url.pathname.endsWith("index.html")) {
+  if (url.pathname.endsWith(".json") || event.request.mode === "navigate" || url.pathname.endsWith("index.html")) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
