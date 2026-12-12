@@ -91,7 +91,8 @@
       gap: 6px;
     }
 
-    button.icon-btn:hover {
+    button.icon-btn:hover,
+    button.icon-btn[aria-expanded="true"] {
       background: rgba(255, 255, 255, 0.24);
     }
 
@@ -133,6 +134,43 @@
       line-height: 1;
       cursor: pointer;
       display: none;
+    }
+
+    .help-panel {
+      display: none;
+      margin-top: 10px;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.88rem;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+    }
+
+    .help-panel.open {
+      display: block;
+    }
+
+    .help-panel p {
+      margin: 0 0 8px;
+      color: var(--muted);
+    }
+
+    .help-panel ul {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .help-panel code {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.85rem;
+      color: var(--primary);
+      font-weight: 600;
     }
 
     main {
@@ -325,6 +363,7 @@
         <h1>Obituaries Canada</h1>
         <div class="header-actions">
           <button id="installBtn" class="icon-btn" type="button">Install App</button>
+          <button id="searchHelpBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="searchHelpPanel">Search Help</button>
           <button id="refreshBtn" class="icon-btn" type="button" title="Fetch latest JSON feeds">Refresh</button>
         </div>
       </div>
@@ -332,10 +371,18 @@
         <input
           id="searchInput"
           type="search"
-          placeholder='Search: +Gerald +Blair, "Burton" (exact word), -Winnipeg'
+          placeholder="Search..."
           autocomplete="off"
         />
         <button id="clearSearch" type="button" aria-label="Clear search">&times;</button>
+      </div>
+      <div id="searchHelpPanel" class="help-panel" role="region" aria-label="Search Help">
+        <p>Combine words and operators just like a search engine:</p>
+        <ul>
+          <li><code>+Gerald +Blair</code> &mdash; Requires both words anywhere in the record, even when a middle name is in between (finds <em>Gerald Murray Blair</em>).</li>
+          <li><code>"Burton"</code> &mdash; Matches the exact standalone word rather than longer words containing it (matches <em>Burton</em>, skips <em>Halliburton</em>).</li>
+          <li><code>-Winnipeg</code> &mdash; Excludes any record containing that word (for example, <code>+Blair -Winnipeg</code>).</li>
+        </ul>
       </div>
     </div>
   </header>
@@ -413,6 +460,8 @@
 
     const searchInput = document.getElementById("searchInput");
     const clearSearch = document.getElementById("clearSearch");
+    const searchHelpBtn = document.getElementById("searchHelpBtn");
+    const searchHelpPanel = document.getElementById("searchHelpPanel");
     const provinceFilter = document.getElementById("provinceFilter");
     const cityFilter = document.getElementById("cityFilter");
     const sourceFilter = document.getElementById("sourceFilter");
@@ -788,6 +837,10 @@
       }
     }
 
+    searchHelpBtn.addEventListener("click", () => {
+      const isOpen = searchHelpPanel.classList.toggle("open");
+      searchHelpBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
     searchInput.addEventListener("input", () => applyFiltersAndRender(true));
     clearSearch.addEventListener("click", () => {
       searchInput.value = "";
